@@ -20,7 +20,7 @@
     "@aws-sdk/credential-providers": "3.1197.0",
     "@azure/identity": "4.14.1",
     "google-auth-library": "10.9.1",
-    "next": "16.3.0",
+    "next": "16.5.3",
     "react": "19.2.0",
     "react-dom": "19.2.0"
   },
