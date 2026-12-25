@@ -41,7 +41,7 @@ Nie jest kolejnym dashboardem do patrzenia na wykresy. Ma być miejscem, z któr
 | 🛠️ **Dev Tools** | Workstations, Cloud Shell, Cloud Run, Build, Logs, Artifacts, Secrets, Compute, Monitoring, Scheduler, SQL, IAM |
 | 🧪 **Test Lab** | szybkie probe'y endpointów i testowanie działających usług |
 | 🚀 **Deploy Center** | repo → branch → build → image → revision → URL |
-| 🌐 **Multi-cloud Orchestrator** | deploy, skala, lifecycle i workflow z rollbackiem na GCP, AWS i Azure ([docs](docs/ORCHESTRATOR.md)); realne konta: UNVERIFIED |
+| 🌐 **Multi-cloud Orchestrator** | deploy, skala, lifecycle i workflow z rollbackiem na GCP, AWS i Azure ([docs](docs/ORCHESTRATOR.md)); Cloud Run sprawdzony na żywo; AWS i Azure: UNVERIFIED |
 | 🖥️ **Infrastructure** | Cloud Run, VM i aktualny stan infrastruktury |
 | 💳 **Costs / Usage** | powierzchnia kosztów i usage bez wymyślania danych, których backend nie potwierdził |
 

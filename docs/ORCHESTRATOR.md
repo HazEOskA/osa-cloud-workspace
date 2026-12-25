@@ -7,7 +7,10 @@ Panel: `/orchestrator`. API: `/api/orchestrator/*`. Każda trasa, także odczyt,
 | Zakres | Status |
 | --- | --- |
 | Silnik, adaptery, UI | sprawdzone na lokalnym emulatorze (`scripts/cloud-emulator.mjs`) |
-| Prawdziwe GCP / AWS / Azure | **UNVERIFIED**: żadne wywołanie nie zostało jeszcze wykonane na realnym koncie |
+| GCP Cloud Run: deploy, zatwierdzenie, skala, stop, start, rollback, usunięcie, inwentarz usług | **sprawdzone na żywo** 2026-12-25, `europe-west1`, `scripts/live-gcp.ts`: 7/7 OK, porównane z `gcloud` i HTTP |
+| GCP Compute Engine | odczyt listy działa na żywo, ale projekt miał 0 VM; mapowanie, start i stop VM: **UNVERIFIED** |
+| GCP: `public`, `verify`, bucket stanu, Cloud Scheduler, logowanie do panelu | **UNVERIFIED** |
+| Prawdziwe AWS / Azure | **UNVERIFIED**: żadne wywołanie nie zostało jeszcze wykonane poprawnie na realnym koncie |
 | Federacja tożsamości Cloud Run → AWS / Azure | **UNVERIFIED** |
 
 Emulator powstał na podstawie schematów API i typów SDK. Przejście testów nie dowodzi zachowania prawdziwej chmury.
