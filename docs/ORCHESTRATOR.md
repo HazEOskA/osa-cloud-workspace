@@ -66,4 +66,34 @@ Cloud Scheduler: `POST /api/orchestrator/tick` co minutę z tokenem OIDC konta `
 
 ### Pierwszy test na żywo
 
+#### GCP: Cloud Shell
+
+`scripts/live-gcp.ts` używa prawdziwego silnika i adaptera, loguje się przez `gcloud` i nie wymaga `npm install`. Tworzy jedną prywatną usługę `osa-live-*` (min 0), sprawdza inwentarz, deploy z zatwierdzeniem, skalę, stop, start, rollback błędnego obrazu i usuwanie, a na końcu ją kasuje. Wyniki porównuje z `gcloud` i z odpowiedzią HTTP usługi. Innych zasobów nie zmienia.
+
+W [Cloud Shell](https://shell.cloud.google.com), na projekcie testowym (włącza dwa API i tworzy konto usługi bez ról):
+
+```bash
+export PROJECT=TWOJ_PROJEKT_TESTOWY
+```
+
+```bash
+gcloud services enable run.googleapis.com compute.googleapis.com --project="$PROJECT"
+```
+
+```bash
+gcloud iam service-accounts create osa-workload --project="$PROJECT"
+```
+
+```bash
+git clone -b claude/friendly-thompson-lgkwr6 https://github.com/HazEOskA/osa-cloud-workspace.git && cd osa-cloud-workspace
+```
+
+```bash
+npx -y node@22 --experimental-strip-types scripts/live-gcp.ts --project="$PROJECT" --region=europe-west1 --service-account="osa-workload@$PROJECT.iam.gserviceaccount.com"
+```
+
+Nie obejmuje: start/stop VM, logowania do panelu, Cloud Schedulera i bucketu stanu.
+
+#### Pozostałe chmury
+
 Dla każdej chmury osobno, na koncie testowym: inwentarz → deploy nowej usługi → zmiana skali → stop → start → deploy błędnego obrazu (sprawdza rollback) → usunięcie. Dopiero wynik tego testu zmienia status z UNVERIFIED.
