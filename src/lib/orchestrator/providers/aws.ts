@@ -330,6 +330,8 @@ export class AwsProvider implements CloudProvider {
     const result = await ecs.send(new CreateExpressGatewayServiceCommand({
       serviceName: ref.name, cluster: ref.scope!, executionRoleArn, infrastructureRoleArn, scalingTarget,
       primaryContainer: { image: operation.image, containerPort: operation.port },
+      // Domyślne /ping z API odrzuciłoby każdą aplikację bez takiej trasy.
+      healthCheckPath: this.env.AWS_ECS_HEALTH_CHECK_PATH?.trim() || '/',
       ...(subnets.length ? { networkConfiguration: { subnets } } : {}),
       tags: [{ key: 'managed-by', value: 'osa-orchestrator' }, { key: 'osa-run', value: operation.runId }],
     }));

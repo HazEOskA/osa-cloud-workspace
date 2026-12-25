@@ -83,6 +83,20 @@ cd ~ && rm -rf osa-live-test && git clone -q -b claude/friendly-thompson-lgkwr6 
 
 Nie obejmuje: start/stop VM, logowania do panelu, Cloud Schedulera i bucketu stanu.
 
-#### Pozostałe chmury
+#### AWS: CloudShell
+
+`scripts/live-aws.sh` przechodzi ten sam cykl na ECS Express Mode. Usługa testowa jest **publiczna** (domyślny VPC, przykładowa strona Google), a load balancer i Fargate są płatne w czasie testu. Skrypt pokazuje konto i region i pyta o zgodę. Zostawia role `osa-ecs-execution` i `osa-ecs-infrastructure` oraz klaster `default`.
+
+W [AWS CloudShell](https://console.aws.amazon.com/cloudshell/home?region=eu-west-1):
+
+```bash
+D=/tmp/osa-live; rm -rf $D && mkdir $D && git clone -q -b claude/friendly-thompson-lgkwr6 https://github.com/HazEOskA/osa-cloud-workspace.git $D/repo && bash $D/repo/scripts/live-aws.sh
+```
+
+CloudShell kończy sesję po 20–30 minutach bez klawiatury, nawet gdy skrypt działa. Po przerwaniu uruchom tę samą linię z `cleanup` na końcu: usunie tylko usługi `osa-live-*` ze znacznikiem orkiestratora.
+
+Nowe usługi mają health check pod `/` (`AWS_ECS_HEALTH_CHECK_PATH`), bo domyślne `/ping` z API odrzuca aplikacje bez takiej trasy.
+
+#### Azure
 
 Dla każdej chmury osobno, na koncie testowym: inwentarz → deploy nowej usługi → zmiana skali → stop → start → deploy błędnego obrazu (sprawdza rollback) → usunięcie. Dopiero wynik tego testu zmienia status z UNVERIFIED.
