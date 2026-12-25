@@ -9,7 +9,7 @@
 <br />
 
 [![CI](https://github.com/HazEOskA/osa-cloud-workspace/actions/workflows/ci.yml/badge.svg)](https://github.com/HazEOskA/osa-cloud-workspace/actions/workflows/ci.yml)
-![Next.js](https://img.shields.io/badge/Next.js-16.3-black?style=flat-square&logo=nextdotjs)
+![Next.js](https://img.shields.io/badge/Next.js-16.5-black?style=flat-square&logo=nextdotjs)
 ![React](https://img.shields.io/badge/React-19.2-149ECA?style=flat-square&logo=react&logoColor=white)
 ![Node](https://img.shields.io/badge/Node-%3E%3D22-339933?style=flat-square&logo=nodedotjs&logoColor=white)
 ![Google Cloud](https://img.shields.io/badge/Google_Cloud-Control_Plane-4285F4?style=flat-square&logo=googlecloud&logoColor=white)
@@ -224,7 +224,7 @@ npm run build
 Aktualny stack aplikacji:
 
 ```text
-Next.js 16.3.0
+Next.js 16.5.3
 React 19.2.0
 TypeScript 5.9+
 google-auth-library 10.9.1
