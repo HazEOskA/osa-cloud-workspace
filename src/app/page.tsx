@@ -351,7 +351,7 @@ export default function Home() {
       <main className="workspace">
         <header className="topBar">
           <div><span className="kicker">OSA // OPERATIONS CONTROL PLANE</span><h1>{nav.find((n) => n.id === view)?.label}</h1></div>
-          <div className="topActions"><button className="ghost" onClick={() => switchView('devtools')}><Icon name="code" /> DEV</button><a className="primary" href="/deploy"><Icon name="rocket" /> DEPLOY</a></div>
+          <div className="topActions"><button className="ghost" onClick={() => switchView('devtools')}><Icon name="code" /> DEV</button><a href="/orchestrator"><Icon name="layers" /> MULTI-CLOUD</a><a className="primary" href="/deploy"><Icon name="rocket" /> DEPLOY</a></div>
         </header>
 
         {errors.length > 0 && <div className="errorStrip"><Icon name="alert" /><div><b>Odczyt częściowy</b><span>{errors.join(' · ')}</span></div></div>}

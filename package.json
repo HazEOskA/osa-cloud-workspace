@@ -10,11 +10,17 @@
     "build": "next build",
     "start": "next start -p 8080",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/*.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/*.test.ts src/lib/orchestrator/*.test.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-application-auto-scaling": "3.1197.0",
+    "@aws-sdk/client-ec2": "3.1197.0",
+    "@aws-sdk/client-ecs": "3.1197.0",
+    "@aws-sdk/client-sts": "3.1197.0",
+    "@aws-sdk/credential-providers": "3.1197.0",
+    "@azure/identity": "4.14.1",
     "google-auth-library": "10.9.1",
-    "next": "16.3.0",
+    "next": "16.5.3",
     "react": "19.2.0",
     "react-dom": "19.2.0"
   },
