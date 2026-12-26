@@ -90,6 +90,8 @@ export default function DeployPage() {
   // Odpowiedź starszego zapytania nie może nadpisać nowszej (np. publiczna lista po zalogowaniu).
   const repoRequest = useRef(0);
   const branchRequest = useRef(0);
+  const branchRepo = useRef<string | null>(null);
+  const branchesReady = useRef(false);
 
   async function readGitHub<T extends { error?: string }>(url: string, token: string): Promise<T> {
     const response = await fetch(url, {
@@ -104,6 +106,8 @@ export default function DeployPage() {
 
   async function loadBranches(repo: Repo, token: string) {
     const requestId = ++branchRequest.current;
+    branchRepo.current = repo.name;
+    branchesReady.current = false;
     setLoadingBranches(true);
     setBranchError(null);
     setBranches([]);
@@ -113,6 +117,7 @@ export default function DeployPage() {
       const data = await readGitHub<BranchResult>(`/api/branches?repo=${encodeURIComponent(repo.name)}`, token);
       if (requestId !== branchRequest.current) return;
 
+      branchesReady.current = true;
       setBranches(data.branches);
       if (data.branches.some((item) => item.name === repo.defaultBranch)) {
         setBranch(repo.defaultBranch);
@@ -138,7 +143,11 @@ export default function DeployPage() {
       setRepos(data.repos);
       // Po zalogowaniu zostaw wybrane repo; zmień wybór tylko, gdy zniknęło z listy.
       const first = data.repos[0];
-      if (first && !data.repos.some((repo) => repo.name === repoName)) {
+      const current = data.repos.find((repo) => repo.name === branchRepo.current);
+      if (current) {
+        // Branche mogły się nie wczytać bez logowania (np. limit GitHuba).
+        if (!branchesReady.current) void loadBranches(current, token);
+      } else if (first) {
         setRepoName(first.name);
         setServiceName(toServiceName(first.name));
         void loadBranches(first, token);
