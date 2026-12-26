@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server';
+import { requireAdminIdentity } from '@/lib/admin-auth';
+import { githubReadHeaders, resolveGitHubReadAccess } from '@/lib/github-read';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -14,20 +16,21 @@ type GitHubBranch = {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const repo = url.searchParams.get('repo')?.trim() ?? '';
-  const token = process.env.GITHUB_TOKEN?.trim();
 
   if (!REPO_NAME.test(repo)) {
     return NextResponse.json({ error: 'Nieprawidłowa nazwa repozytorium.' }, { status: 400 });
   }
 
+  const access = await resolveGitHubReadAccess(request, requireAdminIdentity);
+  if (!access.ok) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
+  }
+  const { token } = access;
+
   try {
     const response = await fetch(`https://api.github.com/repos/${OWNER}/${encodeURIComponent(repo)}/branches?per_page=100`, {
       cache: 'no-store',
-      headers: {
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'OSA-Cloud-Workspace',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
+      headers: githubReadHeaders(token),
     });
 
     if (!response.ok) {

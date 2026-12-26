@@ -25,7 +25,7 @@ Runtime service account `osa-cloud-workspace@PROJECT_ID.iam.gserviceaccount.com`
 
 ## Zasada bezpieczeństwa
 
-- READ: statusy GCP i lista repo mogą działać bez logowania użytkownika.
+- READ: statusy GCP i lista publicznych repo mogą działać bez logowania użytkownika. Prywatne repo i ich branche (`/api/repos`, `/api/branches`) wymagają Google ID tokenu dla `OSA_ADMIN_EMAIL`.
 - MUTATION: `/api/deploy` wymaga poprawnego Google ID tokenu dla `OSA_ADMIN_EMAIL`.
 - Brak konfiguracji lub dowodu = `UNKNOWN` / `NIEPOŁĄCZONE`.
 - UI nie przechowuje ręcznego admin tokena.

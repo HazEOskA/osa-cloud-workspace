@@ -87,17 +87,37 @@ export default function DeployPage() {
   const [result, setResult] = useState<DeployResult | null>(null);
   const googleButtonRef = useRef<HTMLDivElement | null>(null);
 
-  async function loadBranches(repo: Repo) {
+  // Odpowiedź starszego zapytania nie może nadpisać nowszej (np. publiczna lista po zalogowaniu).
+  const repoRequest = useRef(0);
+  const branchRequest = useRef(0);
+  const branchRepo = useRef<string | null>(null);
+  const branchesReady = useRef(false);
+
+  async function readGitHub<T extends { error?: string }>(url: string, token: string): Promise<T> {
+    const response = await fetch(url, {
+      cache: 'no-store',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
+    const data = (await response.json()) as T;
+    if (response.status === 401 && token) setIdToken('');
+    if (!response.ok) throw new Error(data.error ?? `HTTP ${response.status}`);
+    return data;
+  }
+
+  async function loadBranches(repo: Repo, token: string) {
+    const requestId = ++branchRequest.current;
+    branchRepo.current = repo.name;
+    branchesReady.current = false;
     setLoadingBranches(true);
     setBranchError(null);
     setBranches([]);
     setBranch(repo.defaultBranch);
 
     try {
-      const response = await fetch(`/api/branches?repo=${encodeURIComponent(repo.name)}`, { cache: 'no-store' });
-      const data = (await response.json()) as BranchResult;
-      if (!response.ok) throw new Error(data.error ?? `HTTP ${response.status}`);
+      const data = await readGitHub<BranchResult>(`/api/branches?repo=${encodeURIComponent(repo.name)}`, token);
+      if (requestId !== branchRequest.current) return;
 
+      branchesReady.current = true;
       setBranches(data.branches);
       if (data.branches.some((item) => item.name === repo.defaultBranch)) {
         setBranch(repo.defaultBranch);
@@ -105,38 +125,56 @@ export default function DeployPage() {
         setBranch(data.branches[0].name);
       }
     } catch (cause) {
+      if (requestId !== branchRequest.current) return;
       setBranchError(cause instanceof Error ? cause.message : String(cause));
     } finally {
-      setLoadingBranches(false);
+      if (requestId === branchRequest.current) setLoadingBranches(false);
+    }
+  }
+
+  async function loadRepos(token: string) {
+    const requestId = ++repoRequest.current;
+    setLoadingRepos(true);
+
+    try {
+      const data = await readGitHub<RepoResult>('/api/repos', token);
+      if (requestId !== repoRequest.current) return;
+
+      setRepos(data.repos);
+      // Po zalogowaniu zostaw wybrane repo; zmień wybór tylko, gdy zniknęło z listy.
+      const first = data.repos[0];
+      const current = data.repos.find((repo) => repo.name === branchRepo.current);
+      if (current) {
+        // Branche mogły się nie wczytać bez logowania (np. limit GitHuba).
+        if (!branchesReady.current) void loadBranches(current, token);
+      } else if (first) {
+        setRepoName(first.name);
+        setServiceName(toServiceName(first.name));
+        void loadBranches(first, token);
+      }
+    } catch (cause) {
+      if (requestId !== repoRequest.current) return;
+      setError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      if (requestId === repoRequest.current) setLoadingRepos(false);
     }
   }
 
   useEffect(() => {
     void (async () => {
       try {
-        const [repoResponse, authResponse] = await Promise.all([
-          fetch('/api/repos', { cache: 'no-store' }),
-          fetch('/api/auth/config', { cache: 'no-store' }),
-        ]);
-        const repoData = (await repoResponse.json()) as RepoResult;
-        const authData = (await authResponse.json()) as AuthConfig;
-        if (!repoResponse.ok) throw new Error(repoData.error ?? `HTTP ${repoResponse.status}`);
-
-        setAuthConfig(authData);
-        setRepos(repoData.repos);
-        const first = repoData.repos[0];
-        if (first) {
-          setRepoName(first.name);
-          setServiceName(toServiceName(first.name));
-          await loadBranches(first);
-        }
+        const response = await fetch('/api/auth/config', { cache: 'no-store' });
+        setAuthConfig((await response.json()) as AuthConfig);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause));
-      } finally {
-        setLoadingRepos(false);
       }
     })();
   }, []);
+
+  // Bez logowania serwer zwraca tylko publiczne repo, po zalogowaniu także prywatne.
+  useEffect(() => {
+    void loadRepos(idToken);
+  }, [idToken]);
 
   useEffect(() => {
     if (!authConfig?.configured || !authConfig.clientId || idToken) return;
@@ -191,7 +229,7 @@ export default function DeployPage() {
     const next = repos.find((repo) => repo.name === nextName);
     if (next) {
       setServiceName(toServiceName(next.name));
-      void loadBranches(next);
+      void loadBranches(next, idToken);
     }
   }
 
@@ -288,7 +326,12 @@ export default function DeployPage() {
                 Google admin auth: NIEPOŁĄCZONE. Ustaw GOOGLE_CLIENT_ID i OSA_ADMIN_EMAIL w Cloud Run.
               </div>
             )}
-            {authConfig?.configured && !idToken && <div ref={googleButtonRef} />}
+            {authConfig?.configured && !idToken && (
+              <>
+                <div style={{ marginBottom: 10, color: '#9fb3c8', fontSize: 13 }}>Prywatne repozytoria pojawią się po zalogowaniu.</div>
+                <div ref={googleButtonRef} />
+              </>
+            )}
             {idToken && <div style={{ marginBottom: 12, color: '#78d6b0', fontSize: 13 }}>✓ Administrator Google zalogowany</div>}
 
             <button
