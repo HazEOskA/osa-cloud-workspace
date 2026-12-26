@@ -26,7 +26,7 @@ load_service() {
     || die "Nie widzę usługi $SERVICE w projekcie $PROJECT_ID ($REGION). Nic nie zmieniono."
 }
 
-# Wypisuje: secret | env | brak. Nigdy nie wypisuje wartości.
+# Wypisuje: secret | env | puste | brak. Nigdy nie wypisuje wartości.
 var_kind() {
   python3 -c '
 import json, sys
@@ -34,7 +34,7 @@ name = sys.argv[1]
 spec = json.load(sys.stdin)["spec"]["template"]["spec"]
 for var in spec["containers"][0].get("env", []):
     if var["name"] == name:
-        print("secret" if "valueFrom" in var else "env" if var.get("value") else "brak")
+        print("secret" if "valueFrom" in var else "env" if var.get("value") else "puste")
         break
 else:
     print("brak")
@@ -59,6 +59,16 @@ import json, sys
 print(json.load(sys.stdin)["spec"]["template"]["spec"].get("serviceAccountName", ""))
 ' <<<"$SERVICE_JSON")"
 [[ -n "$RUNTIME_SA" ]] || die "Usługa nie ma przypiętego konta serwisowego."
+
+# Cloud Build czyta token z sekretu wskazanego przez GITHUB_TOKEN_SECRET (src/lib/deploy.ts).
+GITHUB_SECRET="$(python3 -c '
+import json, sys
+spec = json.load(sys.stdin)["spec"]["template"]["spec"]
+env = {v["name"]: v for v in spec["containers"][0].get("env", [])}
+var = env.get("GITHUB_TOKEN_SECRET", {})
+print("?" if "valueFrom" in var else var.get("value", "").strip() or "osa-github-token")
+' <<<"$SERVICE_JSON")"
+[[ "$GITHUB_SECRET" =~ ^[A-Za-z0-9_-]+$ ]] || die "GITHUB_TOKEN_SECRET nie zawiera poprawnej nazwy sekretu."
 
 ENV_UPDATES=()
 SECRET_UPDATES=()
@@ -94,7 +104,7 @@ store_secret() { # zmienna, nazwa sekretu, wartość, konta z dostępem...
       --condition=None --quiet >/dev/null
   done
   SECRET_UPDATES+=("$var=$secret:$version")
-  if [[ "$(var_kind "$var")" == env ]]; then PLAIN_TO_REMOVE+=("$var"); fi
+  case "$(var_kind "$var")" in env|puste) PLAIN_TO_REMOVE+=("$var") ;; esac
   echo "  zapisane: $secret (wersja $version)"
 }
 
@@ -133,7 +143,7 @@ if [[ -n "$ADMIN_EMAIL_VALUE" ]]; then ENV_UPDATES+=("OSA_ADMIN_EMAIL=$ADMIN_EMA
 
 echo
 if [[ -n "$GITHUB_TOKEN_VALUE" ]]; then
-  store_secret GITHUB_TOKEN osa-github-token "$GITHUB_TOKEN_VALUE" "$RUNTIME_SA" "$BUILD_SA"
+  store_secret GITHUB_TOKEN "$GITHUB_SECRET" "$GITHUB_TOKEN_VALUE" "$RUNTIME_SA" "$BUILD_SA"
 fi
 if [[ -n "$FORCE_KEY_VALUE" ]]; then
   store_secret OSA_EXECUTION_FORCE_API_KEY osa-execution-force-api-key "$FORCE_KEY_VALUE" "$RUNTIME_SA"
@@ -145,13 +155,10 @@ if (( ${#ENV_UPDATES[@]} + ${#SECRET_UPDATES[@]} == 0 )); then
   exit 0
 fi
 
-# Cloud Run nie zamieni zwykłej zmiennej w sekret, dopóki jej nie usuniemy.
-if (( ${#PLAIN_TO_REMOVE[@]} )); then
-  gcloud run services update "$SERVICE" --project="$PROJECT_ID" --region="$REGION" \
-    --remove-env-vars="$(join , "${PLAIN_TO_REMOVE[@]}")" --quiet
-fi
-
+# Jedno polecenie, żeby żadna rewizja nie działała bez klucza. gcloud najpierw usuwa
+# zwykłe zmienne, potem podpina sekrety o tych samych nazwach.
 ARGS=()
+if (( ${#PLAIN_TO_REMOVE[@]} )); then ARGS+=("--remove-env-vars=$(join , "${PLAIN_TO_REMOVE[@]}")"); fi
 if (( ${#ENV_UPDATES[@]} )); then ARGS+=("--update-env-vars=^|^$(join '|' "${ENV_UPDATES[@]}")"); fi
 if (( ${#SECRET_UPDATES[@]} )); then ARGS+=("--update-secrets=$(join , "${SECRET_UPDATES[@]}")"); fi
 gcloud run services update "$SERVICE" --project="$PROJECT_ID" --region="$REGION" "${ARGS[@]}" --quiet
