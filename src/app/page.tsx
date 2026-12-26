@@ -414,7 +414,7 @@ export default function Home() {
 
         {view === 'deploy' && <SectionPage kicker="SHIP CENTER" title="Deploy Center" subtitle="Aktualny bezpieczny flow /deploy zostaje osobnym ekranem wykonawczym; tutaj masz kontekst i evidence.">
           <div className="deployHero"><div><span className="kicker">ONE CONTROL PLANE</span><h2>GitHub → Build → Artifact → Cloud Run</h2><p>Wybierz repo i branch, uruchom build, a potem wróć tutaj po provenance.</p></div><a className="megaButton" href="/deploy"><Icon name="rocket" /> OTWÓRZ DEPLOY</a></div>
-          <div className="cards3"><InfoCard icon="github" title="Source" value={`${repos.length || 'UNKNOWN'} repo`} note="public + private discovery" /><InfoCard icon="rocket" title="Build" value={`${builds.length || 'UNKNOWN'} runs`} note={`${failedBuilds} failed`} /><InfoCard icon="check" title="Verified" value={`${verified}/${deployments.length}`} note="digest → revision → URL" /></div>
+          <div className="cards3"><InfoCard icon="github" title="Source" value={`${repos.length || 'UNKNOWN'} repo`} note="publiczne; prywatne w Deploy po zalogowaniu" /><InfoCard icon="rocket" title="Build" value={`${builds.length || 'UNKNOWN'} runs`} note={`${failedBuilds} failed`} /><InfoCard icon="check" title="Verified" value={`${verified}/${deployments.length}`} note="digest → revision → URL" /></div>
         </SectionPage>}
 
         {view === 'infra' && <SectionPage kicker="GCP INVENTORY" title="Infrastructure" subtitle="Cloud Run, Compute Engine i immutable artifact evidence.">

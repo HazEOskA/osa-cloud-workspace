@@ -112,7 +112,7 @@ join() { local IFS="$1"; shift; echo "$*"; }
 
 echo
 echo "1/5 Token GitHub (odczyt repozytoriów, także prywatnych)"
-echo "    Uwaga: /api/repos nie wymaga logowania, więc z tokenem pokaże nazwy prywatnych repo."
+echo "    Prywatne repo widać w panelu dopiero po zalogowaniu, więc ustaw też kroki 4 i 5."
 ask_secret "GITHUB_TOKEN" GITHUB_TOKEN_VALUE
 if [[ -n "$GITHUB_TOKEN_VALUE" ]]; then
   # Nagłówek idzie przez stdin, żeby token nie trafił na listę procesów.
