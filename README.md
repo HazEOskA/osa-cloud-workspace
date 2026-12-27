@@ -189,6 +189,16 @@ roles/run.viewer
 roles/compute.viewer
 ```
 
+### Panel na Vercelu
+
+Vercel nie ma tożsamości Google, więc panel wymienia krótkotrwały token OIDC Vercela na dostęp osobnego konta `osa-panel-vercel`. Bez klucza na stałe i tylko dla środowiska Production. Uruchom raz w Cloud Shell i wklej wypisane zmienne w Vercelu:
+
+```bash
+PROJECT_ID=twoj-projekt bash scripts/connect-vercel-gcp.sh
+```
+
+Orkiestrator multi-cloud na Vercelu tylko odczytuje: konto nie ma praw do zmian usług, a uruchomienia wymagają `OSA_STATE_BUCKET`.
+
 Uprawnienia powinny rosnąć tylko wtedy, gdy konkretna funkcja Workspace faktycznie ich wymaga.
 
 ---

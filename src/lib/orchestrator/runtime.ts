@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { ClientAssertionCredential, DefaultAzureCredential, type TokenCredential } from '@azure/identity';
 import { fromWebToken } from '@aws-sdk/credential-providers';
-import { GoogleAuth } from 'google-auth-library';
+import { googleAuth } from '../google-auth.ts';
 import { Orchestrator } from './engine.ts';
 import { AwsProvider } from './providers/aws.ts';
 import { AzureProvider } from './providers/azure.ts';
@@ -21,22 +21,21 @@ export function emulatorUrl(env: Env = process.env): string | null {
   return url;
 }
 
-function googleAuth() {
-  const auth = new GoogleAuth({ scopes: ['https://www.googleapis.com/auth/cloud-platform'] });
+function googleTokens() {
   return {
     token: async () => {
-      const token = await auth.getAccessToken();
+      const token = await googleAuth().getAccessToken();
       if (!token) throw new ConfigError('ADC nie zwróciło tokenu.');
       return token;
     },
-    projectId: () => auth.getProjectId(),
-    identityToken: async (audience: string) => (await auth.getIdTokenClient(audience)).idTokenProvider.fetchIdToken(audience),
+    projectId: async () => googleAuth().getProjectId(),
+    identityToken: async (audience: string) => (await googleAuth().getIdTokenClient(audience)).idTokenProvider.fetchIdToken(audience),
   };
 }
 
 export function buildOrchestrator(env: Env = process.env): Orchestrator {
   const emulator = emulatorUrl(env);
-  const google = googleAuth();
+  const google = googleTokens();
   const gcpToken = emulator ? async () => 'emulator' : google.token;
 
   let providers: ProviderRegistry;

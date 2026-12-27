@@ -67,21 +67,25 @@ const toolDefs: Array<{ label: string; icon: IconName; path: (p: string) => stri
   { label: 'IAM', icon: 'lock', path: (p) => `https://console.cloud.google.com/iam-admin/iam?project=${p}`, note: 'tożsamości i role' },
 ];
 
-async function readJson<T>(url: string): Promise<T> {
-  const response = await fetch(url, { cache: 'no-store' });
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
+async function readJson<T>(url: string, token: string): Promise<T> {
+  const response = await fetch(url, { cache: 'no-store', headers: token ? { Authorization: `Bearer ${token}` } : {} });
   const data = (await response.json()) as T;
-  if (!response.ok) throw new Error(typeof data === 'object' && data && 'error' in data ? String((data as { error?: string }).error) : `HTTP ${response.status}`);
+  if (!response.ok) throw new HttpError(response.status, typeof data === 'object' && data && 'error' in data ? String((data as { error?: string }).error) : `HTTP ${response.status}`);
   return data;
 }
 
+function messageOf(reason: unknown) { return reason instanceof Error ? reason.message : String(reason); }
 function norm(value: string) { return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); }
 function short(value: string | null | undefined, n = 9) { return value ? value.slice(0, n) : 'UNKNOWN'; }
 function consoleProject(projectId: string | null) { return projectId ?? 'fluid-fiber-477010-a8'; }
 
-function CloudArchitectDock({ projectId }: { projectId: string }) {
+function CloudArchitectDock({ projectId, idToken, onToken }: { projectId: string; idToken: string; onToken: (token: string) => void }) {
   const [authConfig, setAuthConfig] = useState<CloudAuthConfig | null>(null);
   const [status, setStatus] = useState<CloudArchitectStatus | null>(null);
-  const [idToken, setIdToken] = useState('');
   const [contextId, setContextId] = useState<string | null>(null);
   const [messages, setMessages] = useState<CloudMessage[]>([]);
   const [input, setInput] = useState('');
@@ -101,8 +105,6 @@ function CloudArchitectDock({ projectId }: { projectId: string }) {
         setAuthConfig((await authResponse.json()) as CloudAuthConfig);
         setStatus((await statusResponse.json()) as CloudArchitectStatus);
         setContextId(window.sessionStorage.getItem(CLOUD_CONTEXT_KEY));
-        const savedToken = window.sessionStorage.getItem(CLOUD_ID_TOKEN_KEY);
-        if (savedToken) setIdToken(savedToken);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : String(cause));
       }
@@ -119,8 +121,7 @@ function CloudArchitectDock({ projectId }: { projectId: string }) {
         client_id: authConfig.clientId,
         callback: (response) => {
           if (!response.credential) return;
-          window.sessionStorage.setItem(CLOUD_ID_TOKEN_KEY, response.credential);
-          setIdToken(response.credential);
+          onToken(response.credential);
           setError(null);
         },
       });
@@ -147,7 +148,7 @@ function CloudArchitectDock({ projectId }: { projectId: string }) {
     script.dataset.osaGoogleIdentity = 'true';
     script.addEventListener('load', mountButton, { once: true });
     document.head.appendChild(script);
-  }, [authConfig, idToken]);
+  }, [authConfig, idToken, onToken]);
 
   useEffect(() => {
     messagesRef.current?.scrollTo({ top: messagesRef.current.scrollHeight, behavior: 'smooth' });
@@ -175,10 +176,7 @@ function CloudArchitectDock({ projectId }: { projectId: string }) {
       const data = (await response.json()) as CloudArchitectResponse;
 
       if (!response.ok || !data.content) {
-        if (response.status === 401) {
-          window.sessionStorage.removeItem(CLOUD_ID_TOKEN_KEY);
-          setIdToken('');
-        }
+        if (response.status === 401) onToken('');
         if (data.code === 'CLOUD_ASSIST_ACCESS_BLOCKED') setLiveAccess('BLOCKED');
         throw new Error(data.error ?? `HTTP ${response.status}`);
       }
@@ -279,23 +277,42 @@ export default function Home() {
   const [probeTarget, setProbeTarget] = useState('');
   const [probe, setProbe] = useState<Probe>({ state: 'idle' });
 
+  // null: jeszcze nie odczytano zapisanej sesji.
+  const [idToken, setIdToken] = useState<string | null>(null);
+  const refreshId = useRef(0);
+
+  const saveToken = useCallback((token: string) => {
+    if (token) window.sessionStorage.setItem(CLOUD_ID_TOKEN_KEY, token);
+    else window.sessionStorage.removeItem(CLOUD_ID_TOKEN_KEY);
+    setIdToken(token);
+  }, []);
+
+  useEffect(() => { setIdToken(window.sessionStorage.getItem(CLOUD_ID_TOKEN_KEY) ?? ''); }, []);
+
   const refresh = useCallback(async () => {
+    if (idToken === null) return;
+    const id = ++refreshId.current;
     setLoading(true);
     setErrors([]);
     const [s, i, v, r] = await Promise.allSettled([
-      readJson<Status>('/api/gcp/status'),
-      readJson<Inventory>('/api/gcp/deployments'),
-      readJson<{ vms: Vm[] }>('/api/gcp/vms'),
-      readJson<RepoResult>('/api/repos'),
+      readJson<Status>('/api/gcp/status', idToken),
+      idToken ? readJson<Inventory>('/api/gcp/deployments', idToken) : null,
+      idToken ? readJson<{ vms: Vm[] }>('/api/gcp/vms', idToken) : null,
+      readJson<RepoResult>('/api/repos', idToken),
     ]);
+    if (id !== refreshId.current) return;
+    if (idToken && [s, i, v, r].some((result) => result.status === 'rejected' && result.reason instanceof HttpError && result.reason.status === 401)) {
+      saveToken('');
+      return;
+    }
     const nextErrors: string[] = [];
-    if (s.status === 'fulfilled') setStatus(s.value); else { setStatus(null); nextErrors.push(`GCP: ${String(s.reason)}`); }
-    if (i.status === 'fulfilled') setInventory(i.value); else { setInventory(null); nextErrors.push(`Inventory: ${String(i.reason)}`); }
-    if (v.status === 'fulfilled') setVms(v.value.vms ?? []); else { setVms([]); nextErrors.push(`VM: ${String(v.reason)}`); }
-    if (r.status === 'fulfilled') setRepos(r.value.repos ?? []); else { setRepos([]); nextErrors.push(`GitHub: ${String(r.reason)}`); }
+    if (s.status === 'fulfilled') setStatus(s.value); else { setStatus(null); nextErrors.push(`GCP: ${messageOf(s.reason)}`); }
+    if (i.status === 'fulfilled') setInventory(i.value); else { setInventory(null); nextErrors.push(`Inventory: ${messageOf(i.reason)}`); }
+    if (v.status === 'fulfilled') setVms(v.value?.vms ?? []); else { setVms([]); nextErrors.push(`VM: ${messageOf(v.reason)}`); }
+    if (r.status === 'fulfilled') setRepos(r.value.repos ?? []); else { setRepos([]); nextErrors.push(`GitHub: ${messageOf(r.reason)}`); }
     setErrors(nextErrors);
     setLoading(false);
-  }, []);
+  }, [idToken, saveToken]);
 
   useEffect(() => { void refresh(); }, [refresh]);
 
@@ -372,7 +389,7 @@ export default function Home() {
         {errors.length > 0 && <div className="errorStrip"><Icon name="alert" /><div><b>Odczyt częściowy</b><span>{errors.join(' · ')}</span></div></div>}
 
         {view === 'overview' && <>
-          <CloudArchitectDock projectId={projectId} />
+          <CloudArchitectDock projectId={projectId} idToken={idToken ?? ''} onToken={saveToken} />
           <section className="hero">
             <div className="heroCopy"><span className="kicker">COMMAND CENTER</span><h2>Buduj. Testuj. Steruj.<br /><em>Z jednego miejsca.</em></h2><p>Agenci, automatyzacje, portfolio projektów, narzędzia developerskie i Google Cloud w jednym mobilnym control plane.</p><div className="heroActions"><button onClick={() => switchView('agents')}><Icon name="bot" /> Agents</button><button onClick={() => switchView('testlab')}><Icon name="flask" /> Test Lab</button><a href="/deploy"><Icon name="rocket" /> Quick deploy</a></div></div>
             <div className="liveCore"><span className="corePulse" /><div><small>SYSTEM CORE</small><strong>{health}</strong><span>{verified}/{deployments.length} deploymentów VERIFIED</span></div></div>
@@ -431,7 +448,7 @@ export default function Home() {
 
         {view === 'deploy' && <SectionPage kicker="SHIP CENTER" title="Deploy Center" subtitle="Aktualny bezpieczny flow /deploy zostaje osobnym ekranem wykonawczym; tutaj masz kontekst i evidence.">
           <div className="deployHero"><div><span className="kicker">ONE CONTROL PLANE</span><h2>GitHub → Build → Artifact → Cloud Run</h2><p>Wybierz repo i branch, uruchom build, a potem wróć tutaj po provenance.</p></div><a className="megaButton" href="/deploy"><Icon name="rocket" /> OTWÓRZ DEPLOY</a></div>
-          <div className="cards3"><InfoCard icon="github" title="Source" value={`${repos.length || 'UNKNOWN'} repo`} note="publiczne; prywatne w Deploy po zalogowaniu" /><InfoCard icon="rocket" title="Build" value={`${builds.length || 'UNKNOWN'} runs`} note={`${failedBuilds} failed`} /><InfoCard icon="check" title="Verified" value={`${verified}/${deployments.length}`} note="digest → revision → URL" /></div>
+          <div className="cards3"><InfoCard icon="github" title="Source" value={`${repos.length || 'UNKNOWN'} repo`} note="prywatne widać po zalogowaniu" /><InfoCard icon="rocket" title="Build" value={`${builds.length || 'UNKNOWN'} runs`} note={`${failedBuilds} failed`} /><InfoCard icon="check" title="Verified" value={`${verified}/${deployments.length}`} note="digest → revision → URL" /></div>
         </SectionPage>}
 
         {view === 'infra' && <SectionPage kicker="GCP INVENTORY" title="Infrastructure" subtitle="Cloud Run, Compute Engine i immutable artifact evidence.">

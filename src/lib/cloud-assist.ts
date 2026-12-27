@@ -1,10 +1,8 @@
-import { GoogleAuth } from 'google-auth-library';
+import { googleAuth } from './google-auth.ts';
 
-const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
 export const GEMINI_CLOUD_ASSIST_MCP = 'https://geminicloudassist.googleapis.com/mcp';
 export const CLOUD_ARCHITECT_TOOL = 'ask_cloud_assist' as const;
 
-const auth = new GoogleAuth({ scopes: [CLOUD_PLATFORM_SCOPE] });
 
 export type CloudArchitectReply = {
   content: string;
@@ -144,7 +142,7 @@ export async function resolveCloudProjectId(): Promise<string> {
   const explicit = process.env.GCP_PROJECT_ID?.trim();
   if (explicit) return explicit;
 
-  const detected = await auth.getProjectId();
+  const detected = await googleAuth().getProjectId();
   if (!detected) throw new Error('Nie udało się wykryć GCP Project ID dla Cloud Architect.');
   return detected;
 }
@@ -183,7 +181,7 @@ export async function askCloudArchitect(input: {
   if (userQuery.length > 16_000) throw new Error('Pytanie do Cloud Architect jest za długie.');
 
   const projectId = await resolveCloudProjectId();
-  const client = await auth.getClient();
+  const client = await googleAuth().getClient();
   const access = await client.getAccessToken();
   const token = access.token;
   if (!token) throw new Error('ADC nie zwróciło access tokenu dla Gemini Cloud Assist MCP.');

@@ -1,4 +1,4 @@
-import { GoogleAuth } from 'google-auth-library';
+import { googleAuth } from '@/lib/google-auth';
 import {
   joinDeploymentProvenance,
   mapCloudBuild,
@@ -9,9 +9,6 @@ import {
   type CloudRunServiceSummary,
   type DeploymentInventoryItem,
 } from '@/lib/provenance';
-
-const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
-const auth = new GoogleAuth({ scopes: [CLOUD_PLATFORM_SCOPE] });
 
 export type GcpConnectionStatus = {
   connected: boolean;
@@ -64,7 +61,7 @@ export async function resolveProjectId(): Promise<string> {
   const explicitProject = process.env.GCP_PROJECT_ID?.trim();
   if (explicitProject) return explicitProject;
 
-  const detectedProject = await auth.getProjectId();
+  const detectedProject = await googleAuth().getProjectId();
   if (!detectedProject) {
     throw new Error('Nie udało się wykryć GCP Project ID z ADC. Ustaw GCP_PROJECT_ID lub skonfiguruj Application Default Credentials.');
   }
@@ -72,7 +69,7 @@ export async function resolveProjectId(): Promise<string> {
 }
 
 async function gcpGet<T>(url: string): Promise<T> {
-  const client = await auth.getClient();
+  const client = await googleAuth().getClient();
   const response = await client.request<T>({ url, method: 'GET' });
   return response.data;
 }
@@ -91,8 +88,9 @@ function withPageToken(url: string, pageToken: string | null): string {
 export async function getConnectionStatus(): Promise<GcpConnectionStatus> {
   try {
     const projectId = await resolveProjectId();
-    await auth.getClient();
-    const credentials = await auth.getCredentials();
+    // Sam klient nie dowodzi połączenia. Dopiero wydany token potwierdza tożsamość.
+    await googleAuth().getAccessToken();
+    const credentials = await googleAuth().getCredentials();
     return {
       connected: true,
       projectId,
