@@ -1,7 +1,4 @@
-import { GoogleAuth } from 'google-auth-library';
-
-const CLOUD_PLATFORM_SCOPE = 'https://www.googleapis.com/auth/cloud-platform';
-const auth = new GoogleAuth({ scopes: [CLOUD_PLATFORM_SCOPE] });
+import { googleAuth } from '@/lib/google-auth';
 
 const OWNER = 'HazEOskA';
 const REGION = 'europe-west1';
@@ -51,7 +48,7 @@ async function resolveProjectId(): Promise<string> {
   const explicitProject = process.env.GCP_PROJECT_ID?.trim();
   if (explicitProject) return explicitProject;
 
-  const detectedProject = await auth.getProjectId();
+  const detectedProject = await googleAuth().getProjectId();
   if (!detectedProject) throw new Error('Nie udało się wykryć GCP Project ID.');
   return detectedProject;
 }
@@ -157,7 +154,7 @@ export async function submitRepoDeploy(input: RepoDeployRequest): Promise<RepoDe
     };
   }
 
-  const client = await auth.getClient();
+  const client = await googleAuth().getClient();
   const response = await client.request<BuildOperation>({
     url: `https://cloudbuild.googleapis.com/v1/projects/${encodeURIComponent(projectId)}/builds`,
     method: 'POST',

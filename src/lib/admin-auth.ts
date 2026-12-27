@@ -14,7 +14,7 @@ export async function requireAdminIdentity(request: Request): Promise<AdminAuthR
     return {
       ok: false,
       status: 503,
-      error: 'Brak GOOGLE_CLIENT_ID lub OSA_ADMIN_EMAIL w konfiguracji Cloud Run.',
+      error: 'Brak GOOGLE_CLIENT_ID lub OSA_ADMIN_EMAIL w konfiguracji panelu.',
     };
   }
 
